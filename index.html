@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>UNIRP - Portal do Aluno</title>
+
+  <!-- Meta tags PWA para funcionamento em tela cheia no iOS e Android -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="UNIRP Aluno" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#f5f6f8" />
+
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- QRCode.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- JsBarcode via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            unirp: {
+              bg: '#f5f6f8',
+              card: '#ffffff',
+              iconBg: '#eceef0',
+              text: '#2d3138',
+              muted: '#5f6672',
+              red: '#c81d25',
+              redHover: '#a9161d',
+              pill: '#fdecec',
+            }
+          },
+          boxShadow: {
+            'unirp-card': '0 2px 10px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.03)',
+            'unirp-nav': '0 -2px 12px rgba(0, 0, 0, 0.05)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #e9ecef;
+      color: #2d3138;
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: none;
+    }
+
+    /* Container mobile-first centralizado */
+    .app-shell {
+      max-width: 430px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #f5f6f8;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 450px) {
+      .app-shell {
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+      }
+    }
+
+    /* Faixas diagonais da carteirinha UNIRP */
+    .card-header-stripes {
+      background-color: #000000;
+      background-image: linear-gradient(
+        169deg,
+        #000000 0%,
+        #000000 32%,
+        #2b0000 32.2%,
+        #2b0000 49%,
+        #540000 49.2%,
+        #540000 66%,
+        #780000 66.2%,
+        #780000 83%,
+        #960000 83.2%,
+        #960000 100%
+      );
+    }
+
+    /* Curva suave da parte branca inferior da carteirinha */
+    .card-white-curve {
+      border-top-right-radius: 95px;
+    }
+
+    /* Esconder scrollbar mantendo rolagem fluida */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Animação suave de entrada de tela */
+    .screen-fade {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* QR Code centralizado */
+    #qrcode-container img,
+    #qrcode-container canvas {
+      display: block;
+      margin: 0 auto;
+      width: 96px !important;
+      height: 96px !important;
+    }
+
+    /* Safe area para iPhones com barra inferior */
+    .pb-safe {
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+    .pt-safe {
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Input oculto para troca rápida de foto pelo cabeçalho ou carteirinha -->
+    <input type="file" id="quick-photo-input" accept="image/*" class="hidden" />
+
+    <!-- CABEÇALHO FIXO SUPERIOR -->
+    <header class="sticky top-0 z-30 bg-[#f5f6f8]/95 backdrop-blur-sm px-4 pt-safe pb-3">
+      <div class="flex items-center justify-between gap-3">
+        <!-- Foto + Dados do Estudante -->
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onclick="triggerQuickPhotoUpload()"
+            title="Clique para alterar sua foto"
+            class="relative shrink-0 w-14 h-14 rounded-full overflow-hidden border-2 border-white shadow-sm bg-[#dfe3e8] flex items-center justify-center group focus:outline-none"
+          >
+            <img id="header-avatar-img" src="" alt="Foto de perfil" class="w-full h-full object-cover hidden" />
+            <span id="header-avatar-initials" class="text-[#2d3138] font-bold text-lg select-none">EF</span>
+            <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+              <i data-lucide="camera" class="w-4 h-4 text-white"></i>
+            </div>
+          </button>
+
+          <div class="min-w-0">
+            <h1 id="header-greeting" class="text-[19px] font-bold text-[#2d3138] leading-tight truncate">
+              Olá, Eduardo
+            </h1>
+            <div class="flex items-start gap-1.5 text-[12px] text-[#4b515c] mt-0.5 leading-snug">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#5f6672]"></i>
+              <span id="header-course-info" class="line-clamp-2">
+                Ciência da Computação | 51381 | Bacharelado
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[12px] text-[#4b515c] mt-0.5">
+              <i data-lucide="mail" class="w-3.5 h-3.5 shrink-0 text-[#5f6672]"></i>
+              <span id="header-email" class="truncate">20222797@unirp.com.br</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botão de Notificações -->
+        <button
+          type="button"
+          onclick="openNotifications()"
+          class="shrink-0 bg-[#eceef0] hover:bg-[#e2e5e9] active:scale-95 transition-all rounded-xl px-3 py-2.5 flex items-center gap-1.5"
+          aria-label="Notificações"
+        >
+          <i data-lucide="bell" class="w-[18px] h-[18px] text-[#2d3138]"></i>
+          <span id="notif-badge" class="text-[14px] font-semibold text-[#c81d25]">2</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- BARRA DE BREADCRUMB (oculta na Carteirinha) -->
+    <div id="breadcrumb-bar" class="px-4 pb-3">
+      <div class="bg-[#eceef0] rounded-2xl p-2 flex items-center gap-2.5">
+        <button
+          id="breadcrumb-btn"
+          type="button"
+          onclick="navigate('home')"
+          class="w-9 h-9 rounded-xl bg-[#dfe2e6] hover:bg-[#d5d9de] active:scale-95 transition-all flex items-center justify-center text-[#2d3138]"
+          aria-label="Voltar"
+        >
+          <i id="breadcrumb-icon" data-lucide="home" class="w-[18px] h-[18px]"></i>
+        </button>
+        <span id="breadcrumb-text" class="text-[15px] font-medium text-[#4b515c] hidden"></span>
+      </div>
+    </div>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main id="main-content" class="flex-1 px-4 pb-24 overflow-y-auto no-scrollbar">
+
+      <!-- ==================== 1. TELA HOME ==================== -->
+      <section id="screen-home" class="screen-fade space-y-3.5">
+        <!-- Linha 1: Carteira estudantil e Biblioteca -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <button
+            type="button"
+            onclick="navigate('carteirinha')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[92px]"
+          >
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="id-card" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[15px] font-medium text-[#2d3138] leading-snug">Carteira estudantil</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="showInfoModal('Biblioteca UNIRP', 'Acesse o acervo físico e digital (Minha Biblioteca e Biblioteca Virtual Pearson) utilizando seu RA e senha do portal.')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[92px]"
+          >
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="book-open" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[15px] font-medium text-[#2d3138] leading-snug">Biblioteca</span>
+          </button>
+        </div>
+
+        <!-- Linha 2: PROIN EaD e Eventos -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <button
+            type="button"
+            onclick="showInfoModal('PROIN EaD', 'Portal do Programa de Nivelamento e Apoio à Aprendizagem EaD da UNIRP.')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex flex-col items-center justify-center gap-2.5 active:scale-[0.98] transition-transform min-h-[104px]"
+          >
+            <span class="text-[15px] font-medium text-[#2d3138]">PROIN EaD</span>
+            <div class="w-full py-1.5 rounded-xl bg-[#fdecec] flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="external-link" class="w-4 h-4"></i>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onclick="showInfoModal('Eventos', 'Nenhum evento inscrito no momento. Fique atento ao calendário acadêmico para novas palestras e workshops.')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex flex-col items-center justify-center gap-2.5 active:scale-[0.98] transition-transform min-h-[104px]"
+          >
+            <span class="text-[15px] font-medium text-[#2d3138]">Eventos</span>
+            <div class="w-full py-1.5 rounded-xl bg-[#fdecec] flex items-center justify-center text-[#c81d25] font-semibold text-sm">
+              0
+            </div>
+          </button>
+        </div>
+
+        <!-- Linha 3: Ouvidoria e Microsoft -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <button
+            type="button"
+            onclick="showInfoModal('Ouvidoria', 'Canal direto para sugestões, elogios ou reclamações sobre os serviços acadêmicos e administrativos da UNIRP.')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]"
+          >
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="megaphone" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[15px] font-medium text-[#2d3138]">Ouvidoria</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="showInfoModal('Microsoft 365 Educacional', 'Você tem acesso gratuito ao pacote Office 365 Online, Teams e OneDrive usando seu e-mail institucional @unirp.com.br.')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]"
+          >
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <!-- Ícone logo Microsoft -->
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="8" height="8" rx="1"></rect>
+                <rect x="13" y="3" width="8" height="8" rx="1"></rect>
+                <rect x="3" y="13" width="8" height="8" rx="1"></rect>
+                <rect x="13" y="13" width="8" height="8" rx="1"></rect>
+              </svg>
+            </div>
+            <span class="text-[15px] font-medium text-[#2d3138]">Microsoft</span>
+          </button>
+        </div>
+
+        <!-- Linha 4: Preferências e Manuais -->
+        <div class="grid grid-cols-2 gap-3.5">
+          <button
+            type="button"
+            onclick="navigate('preferencias')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]"
+          >
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="settings" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[15px] font-medium text-[#2d3138]">Preferências</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="showInfoModal('Manuais do Aluno', 'Consulte o Manual do Estudante, normas da ABNT e guias de uso do portal acadêmico.')"
+            class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]"
+          >
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="terminal-square" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[15px] font-medium text-[#2d3138]">Manuais</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 2. TELA CARTEIRA ESTUDANTIL ==================== -->
+      <section id="screen-carteirinha" class="hidden screen-fade">
+        <!-- Modo Imagem Estática (caso o usuário suba uma imagem pronta nas Preferências) -->
+        <div id="custom-card-image-wrapper" class="hidden">
+          <div class="rounded-[20px] overflow-hidden border-[3px] border-black bg-white shadow-md">
+            <img id="custom-card-image" src="" alt="Carteirinha Estudantil" class="w-full h-auto block" />
+          </div>
+          <div class="mt-3 flex justify-center">
+            <button
+              type="button"
+              onclick="navigate('preferencias')"
+              class="text-xs font-medium text-[#5f6672] hover:text-[#2d3138] flex items-center gap-1.5 py-1.5 px-3 rounded-full bg-white shadow-sm"
+            >
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              Editar dados ou voltar ao modelo digital
+            </button>
+          </div>
+        </div>
+
+        <!-- Modo Card Digital Fiel UNIRP (Padrão) -->
+        <div id="digital-card-wrapper">
+          <div class="rounded-[20px] overflow-hidden border-[3px] border-black bg-[#960000] shadow-md">
+            <!-- Metade Superior: Fundo preto + faixas diagonais bordô -->
+            <div class="card-header-stripes pt-5 pb-7 px-5 text-center relative">
+              <!-- Logo UNiRP -->
+              <div class="select-none">
+                <div class="text-white font-black text-[42px] leading-none tracking-tight flex items-baseline justify-center">
+                  <span>UN</span>
+                  <span class="lowercase font-extrabold text-[40px] mx-[1px]">i</span>
+                  <span>RP</span>
+                </div>
+                <p class="text-white/95 text-[9.5px] font-bold tracking-[0.12em] mt-1 uppercase">
+                  CENTRO UNIVERSITÁRIO DE RIO PRETO
+                </p>
+              </div>
+
+              <!-- Foto Circular Centralizada -->
+              <div class="mt-6 mb-4 flex justify-center">
+                <button
+                  type="button"
+                  onclick="triggerQuickPhotoUpload()"
+                  title="Clique para trocar a foto da carteirinha"
+                  class="relative w-36 h-36 rounded-full border-[4px] border-[#f4f1e1] overflow-hidden bg-[#2d3138] shadow-lg flex items-center justify-center group focus:outline-none"
+                >
+                  <img id="card-avatar-img" src="" alt="Foto do Estudante" class="w-full h-full object-cover hidden" />
+                  <div id="card-avatar-placeholder" class="flex flex-col items-center justify-center text-white/90">
+                    <span id="card-avatar-initials" class="text-4xl font-bold tracking-wider">EF</span>
+                    <span class="text-[10px] mt-1 opacity-75">Toque p/ foto</span>
+                  </div>
+                  <div class="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <i data-lucide="camera" class="w-6 h-6 text-white"></i>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Nome e Curso -->
+              <h2 id="card-fullname" class="text-white font-bold text-[21px] leading-tight tracking-tight">
+                Eduardo Fauzi Barboza
+              </h2>
+              <p id="card-course" class="text-white/95 font-semibold text-[14px] mt-1">
+                Curso: Ciência da Computação
+              </p>
+            </div>
+
+            <!-- Metade Inferior: Fundo branco com recorte curvo no canto superior direito -->
+            <div class="bg-white card-white-curve pt-7 pb-4 px-5 text-black">
+              <div class="grid grid-cols-12 items-center gap-2">
+                <!-- Dados à Esquerda -->
+                <div class="col-span-7 space-y-2.5 text-[14.5px] font-bold leading-snug text-black">
+                  <p>Matrícula: <span id="card-ra">20222797</span></p>
+                  <div>
+                    <p>Habilitação:</p>
+                    <p id="card-degree" class="mt-0.5">Bacharelado</p>
+                  </div>
+                  <p>Turno: <span id="card-shift">Noturno</span></p>
+                </div>
+
+                <!-- QR Code à Direita -->
+                <div class="col-span-5 flex justify-end">
+                  <div id="qrcode-container" class="p-1 bg-white"></div>
+                </div>
+              </div>
+
+              <!-- Código de Barras no Rodapé -->
+              <div class="mt-5 pt-1 flex flex-col items-center">
+                <svg id="barcode-svg" class="w-full max-w-[260px] h-[46px]"></svg>
+                <div id="barcode-digits" class="text-[14px] font-medium tracking-[0.55em] text-black mt-0.5 pl-2">
+                  20222797
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. TELA PREFERÊNCIAS ==================== -->
+      <section id="screen-preferencias" class="hidden screen-fade space-y-4">
+        <div class="bg-white rounded-[20px] p-5 shadow-unirp-card">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 class="text-[18px] font-bold text-[#2d3138]">Dados da Carteirinha</h2>
+            <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#eceef0] text-[#5f6672]">
+              <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-gray-400"></span>
+              <span id="cloud-sync-text">Conectando...</span>
+            </span>
+          </div>
+          <p class="text-xs text-[#5f6672] mb-4">Personalize suas informações. Sua foto, dados e notas são sincronizados automaticamente no banco de dados na nuvem.</p>
+
+          <!-- Upload de Foto -->
+          <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-[#f5f6f8] mb-4">
+            <div class="w-16 h-16 rounded-full overflow-hidden border-2 border-white shadow bg-[#dfe3e8] shrink-0 flex items-center justify-center">
+              <img id="pref-avatar-img" src="" alt="Prévia" class="w-full h-full object-cover hidden" />
+              <span id="pref-avatar-initials" class="text-[#2d3138] font-bold text-lg">EF</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-[#2d3138]">Foto de Perfil e Carteirinha</p>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <label class="cursor-pointer bg-[#2d3138] hover:bg-black text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors">
+                  Escolher foto
+                  <input type="file" id="pref-photo-input" accept="image/*" class="hidden" />
+                </label>
+                <button
+                  type="button"
+                  onclick="removeProfilePhoto()"
+                  class="bg-white border border-gray-300 text-[#5f6672] hover:text-[#c81d25] text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
+                >
+                  Remover
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Formulário -->
+          <form id="preferences-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-[#5f6672] mb-1">Nome Completo</label>
+              <input type="text" id="input-fullname" required class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Primeiro Nome</label>
+                <input type="text" id="input-firstname" required class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Matrícula / RA</label>
+                <input type="text" id="input-ra" required class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Curso</label>
+                <input type="text" id="input-course" required class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Cód. Curso</label>
+                <input type="text" id="input-coursecode" required class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Habilitação</label>
+                <input type="text" id="input-degree" required class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Turno</label>
+                <select id="input-shift" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-[#2d3138] bg-white focus:outline-none focus:border-[#c81d25]">
+                  <option value="Noturno">Noturno</option>
+                  <option value="Matutino">Matutino</option>
+                  <option value="Vespertino">Vespertino</option>
+                  <option value="Integral">Integral</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-[#5f6672] mb-1">E-mail Institucional</label>
+              <input type="email" id="input-email" required class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+            </div>
+
+            <!-- Opção Opcional: Imagem pronta da carteirinha -->
+            <div class="pt-2 border-t border-gray-100">
+              <p class="text-xs font-semibold text-[#5f6672] mb-1">Imagem Pronta da Carteirinha (Opcional)</p>
+              <p class="text-[11px] text-[#7c838f] mb-2">Se preferir, suba um print/foto da sua carteirinha pronta em vez de usar o modelo digital gerado.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="cursor-pointer bg-[#eceef0] hover:bg-[#dfe2e6] text-[#2d3138] text-xs font-medium px-3 py-2 rounded-xl transition-colors">
+                  Subir imagem pronta
+                  <input type="file" id="custom-card-input" accept="image/*" class="hidden" />
+                </label>
+                <button
+                  type="button"
+                  id="remove-custom-card-btn"
+                  onclick="removeCustomCardImage()"
+                  class="hidden text-xs font-medium text-[#c81d25] px-2.5 py-2 rounded-xl bg-[#fdecec]"
+                >
+                  Usar modelo digital UNIRP
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full mt-2 bg-[#c81d25] hover:bg-[#a9161d] active:scale-[0.99] text-white font-semibold py-3 rounded-xl shadow-sm transition-all"
+            >
+              Salvar alterações
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== 4. TELA BOLETIM ACADÊMICO ==================== -->
+      <section id="screen-boletim" class="hidden screen-fade">
+        <div class="bg-white rounded-[20px] p-5 shadow-unirp-card">
+          <h2 class="text-[19px] font-bold text-[#2d3138] mb-4">Boletim Acadêmico</h2>
+
+          <!-- Filtros -->
+          <div class="grid grid-cols-12 gap-2.5 items-end mb-5">
+            <div class="col-span-3">
+              <label class="block text-xs font-medium text-[#2d3138] mb-1">Ano</label>
+              <input
+                type="number"
+                id="boletim-ano"
+                value="2026"
+                class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]"
+              />
+            </div>
+            <div class="col-span-6">
+              <label class="block text-xs font-medium text-[#2d3138] mb-1">Semestre</label>
+              <select
+                id="boletim-semestre"
+                class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-[#2d3138] bg-white focus:outline-none focus:border-[#c81d25]"
+              >
+                <option value="2">2° Semestre</option>
+                <option value="1">1° Semestre</option>
+              </select>
+            </div>
+            <div class="col-span-3">
+              <button
+                type="button"
+                onclick="renderBoletim()"
+                class="w-full bg-[#c81d25] hover:bg-[#a9161d] active:scale-95 text-white font-semibold py-2.5 rounded-xl text-sm transition-all"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+
+          <!-- Lista de Disciplinas -->
+          <div id="boletim-list" class="space-y-5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. TELA ACADÊMICO ==================== -->
+      <section id="screen-academico" class="hidden screen-fade">
+        <div class="grid grid-cols-2 gap-3.5">
+          <button type="button" onclick="navigate('disciplinas')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="presentation" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Disciplinas</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Doctos do coordenador', 'Nenhum documento pendente publicado pela coordenação do curso.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="file-text" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Doctos do coordenador</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Diploma digital', 'O diploma digital fica disponível após a conclusão de todas as disciplinas e colação de grau.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="award" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Diploma digital</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Chat da turma', 'Conecte-se com seus colegas e professores das disciplinas ativas no semestre.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="messages-square" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Chat da turma</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Atividade complementar', 'Horas complementares validadas: 120h / 120h concluídas.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="check-square" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Atividade complementar</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Calendário Acadêmico', 'Período letivo 2026/2 encerrado. Rematrícula para o próximo semestre disponível via Secretaria.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="calendar" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Calendário</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Fale conosco', 'Atendimento acadêmico UNIRP: (17) 3211-3000 ou pelo portal oficial app.unirp.edu.br.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="megaphone" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Fale conosco</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Sala de apoio', 'Ambiente virtual com materiais complementares para Disciplinas EAD.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex flex-col justify-center gap-1.5 text-left active:scale-[0.98] transition-transform min-h-[96px]">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+                <i data-lucide="layers" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Sala de apoio</span>
+            </div>
+            <span class="text-[12px] italic text-[#5f6672] pl-1">Disciplinas EAD</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 5.1 TELA GERENCIAR DISCIPLINAS E NOTAS (ACADÊMICO) ==================== -->
+      <section id="screen-disciplinas" class="hidden screen-fade space-y-4">
+        <div class="bg-white rounded-[20px] p-5 shadow-unirp-card">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 id="disc-form-title" class="text-[18px] font-bold text-[#2d3138]">Adicionar Disciplina e Notas</h2>
+            <button
+              type="button"
+              id="disc-cancel-edit-btn"
+              onclick="resetDisciplinaForm()"
+              class="hidden text-xs font-medium text-[#5f6672] bg-[#eceef0] px-2.5 py-1.5 rounded-lg"
+            >
+              Cancelar
+            </button>
+          </div>
+          <p class="text-xs text-[#5f6672] mb-4">As disciplinas cadastradas aqui aparecem automaticamente no seu Boletim Acadêmico.</p>
+
+          <form id="disciplina-form" class="space-y-3">
+            <input type="hidden" id="disc-edit-index" value="-1" />
+
+            <div class="grid grid-cols-12 gap-2.5">
+              <div class="col-span-5">
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Semestre</label>
+                <select id="disc-semestre" onchange="onDisciplinaSemestreChange()" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-[#2d3138] bg-white focus:outline-none focus:border-[#c81d25]">
+                  <option value="2">2° Semestre</option>
+                  <option value="1">1° Semestre</option>
+                </select>
+              </div>
+              <div class="col-span-7">
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Situação</label>
+                <select id="disc-situacao" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-[#2d3138] bg-white focus:outline-none focus:border-[#c81d25]">
+                  <option value="Aprovado">Aprovado</option>
+                  <option value="Cursando">Cursando</option>
+                  <option value="Reprovado">Reprovado</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-[#5f6672] mb-1">Nome da Disciplina</label>
+              <input type="text" id="disc-nome" required placeholder="Ex: Gestão Ágil" class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Tipo</label>
+                <select id="disc-tipo" class="w-full rounded-xl border border-gray-300 px-2.5 py-2.5 text-sm text-[#2d3138] bg-white focus:outline-none focus:border-[#c81d25]">
+                  <option value="Normal">Normal</option>
+                  <option value="EAD">EAD</option>
+                  <option value="Optativa">Optativa</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Carga (h)</label>
+                <input type="number" id="disc-carga" min="10" max="200" value="40" required class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5f6672] mb-1">Freq. (%)</label>
+                <input type="number" id="disc-freq" min="0" max="100" value="100" required class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+              </div>
+            </div>
+
+            <!-- Bloco de Notas -->
+            <div class="p-3.5 rounded-2xl bg-[#f5f6f8] space-y-2.5">
+              <p class="text-xs font-bold text-[#2d3138]">Notas (0 a 10)</p>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-medium text-[#5f6672] mb-1">Interm. (3.5)</label>
+                  <input type="number" id="disc-intermediaria" step="0.05" min="0" max="10" value="9.00" oninput="updateMediaPreview()" required class="w-full rounded-xl border border-gray-300 bg-white px-2.5 py-2 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-[#5f6672] mb-1">Semest. (3.5)</label>
+                  <input type="number" id="disc-semestral" step="0.05" min="0" max="10" value="9.50" oninput="updateMediaPreview()" required class="w-full rounded-xl border border-gray-300 bg-white px-2.5 py-2 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-[#5f6672] mb-1">Trabalho (3.0)</label>
+                  <input type="number" id="disc-trabalho" step="0.05" min="0" max="10" value="10.00" oninput="updateMediaPreview()" required class="w-full rounded-xl border border-gray-300 bg-white px-2.5 py-2 text-sm text-[#2d3138] focus:outline-none focus:border-[#c81d25]" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <div class="bg-white rounded-xl px-3 py-2 border border-gray-200 flex items-center justify-between">
+                  <span class="text-xs text-[#5f6672]">Média calc.</span>
+                  <span id="disc-media-preview" class="text-sm font-bold text-[#2d3138]">9.48</span>
+                </div>
+                <div class="bg-white rounded-xl px-3 py-1.5 border border-gray-200 flex items-center justify-between gap-2">
+                  <label for="disc-media-final" class="text-xs text-[#5f6672] shrink-0">M. final</label>
+                  <input type="number" id="disc-media-final" step="0.05" min="0" max="10" value="9.50" required class="w-16 text-right text-sm font-bold text-[#c81d25] focus:outline-none" />
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              id="disc-submit-btn"
+              class="w-full bg-[#c81d25] hover:bg-[#a9161d] active:scale-[0.99] text-white font-semibold py-3 rounded-xl shadow-sm transition-all"
+            >
+              Salvar disciplina
+            </button>
+          </form>
+        </div>
+
+        <!-- Lista de Disciplinas Cadastradas no Semestre -->
+        <div class="bg-white rounded-[20px] p-5 shadow-unirp-card">
+          <div class="flex items-center justify-between mb-3">
+            <h3 id="disc-list-title" class="text-[16px] font-bold text-[#2d3138]">Disciplinas do 2° Semestre</h3>
+            <button
+              type="button"
+              onclick="navigate('boletim')"
+              class="text-xs font-semibold text-[#c81d25] hover:underline"
+            >
+              Ver Boletim
+            </button>
+          </div>
+          <div id="disciplinas-manage-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. TELA FINANCEIRO ==================== -->
+      <section id="screen-financeiro" class="hidden screen-fade space-y-3.5">
+        <div class="grid grid-cols-2 gap-3.5">
+          <button type="button" onclick="showInfoModal('Boletos e Mensalidades', 'Situação financeira regular. Não há boletos vencidos em aberto no momento.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="receipt" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Boletos</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Extrato Financeiro', 'Todas as parcelas do semestre 2026/2 constam como liquidadas.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Extrato</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Informe de Rendimentos', 'Comprovante para declaração do Imposto de Renda disponível para download em PDF.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="file-check" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Imposto de Renda</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Negociação', 'Nenhuma pendência disponível para negociação.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="handshake" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Negociação</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 7. TELA SECRETARIA ==================== -->
+      <section id="screen-secretaria" class="hidden screen-fade space-y-3.5">
+        <div class="grid grid-cols-2 gap-3.5">
+          <button type="button" onclick="showInfoModal('Declaração de Matrícula', 'Sua declaração de matrícula ativa para o curso de Ciência da Computação está pronta para emissão.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="file-badge" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Declarações</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Requerimentos', 'Você não possui requerimentos em andamento na Secretaria.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Requerimentos</span>
+          </button>
+
+          <button type="button" onclick="showInfoModal('Histórico Escolar', 'Histórico escolar atualizado com as notas finais do semestre 2026/2.')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="scroll-text" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Histórico</span>
+          </button>
+
+          <button type="button" onclick="navigate('preferencias')" class="bg-white rounded-[18px] p-4 shadow-unirp-card flex items-center gap-3 text-left active:scale-[0.98] transition-transform min-h-[88px]">
+            <div class="w-11 h-11 rounded-xl bg-[#eceef0] shrink-0 flex items-center justify-center text-[#2d3138]">
+              <i data-lucide="user-cog" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[14.5px] font-medium text-[#2d3138] leading-snug">Meus Dados</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- NAVEGAÇÃO INFERIOR FIXA -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-[#f5f6f8]/95 backdrop-blur-md border-t border-gray-200/80 shadow-unirp-nav px-2 pt-2 pb-safe z-40">
+      <div class="grid grid-cols-5 gap-1">
+        <button type="button" onclick="navigate('home')" data-nav="home" class="nav-item flex flex-col items-center gap-1 py-0.5">
+          <div class="nav-icon-box w-10 h-10 rounded-xl bg-[#e4e7eb] flex items-center justify-center text-[#2d3138] transition-colors">
+            <i data-lucide="home" class="w-[19px] h-[19px]"></i>
+          </div>
+          <span class="text-[11px] font-medium text-[#5f6672]">Home</span>
+        </button>
+
+        <button type="button" onclick="navigate('financeiro')" data-nav="financeiro" class="nav-item flex flex-col items-center gap-1 py-0.5">
+          <div class="nav-icon-box w-10 h-10 rounded-xl bg-[#e4e7eb] flex items-center justify-center text-[#2d3138] transition-colors">
+            <i data-lucide="circle-dollar-sign" class="w-[19px] h-[19px]"></i>
+          </div>
+          <span class="text-[11px] font-medium text-[#5f6672]">Financeiro</span>
+        </button>
+
+        <button type="button" onclick="navigate('secretaria')" data-nav="secretaria" class="nav-item flex flex-col items-center gap-1 py-0.5">
+          <div class="nav-icon-box w-10 h-10 rounded-xl bg-[#e4e7eb] flex items-center justify-center text-[#2d3138] transition-colors">
+            <i data-lucide="archive" class="w-[19px] h-[19px]"></i>
+          </div>
+          <span class="text-[11px] font-medium text-[#5f6672]">Secretaria</span>
+        </button>
+
+        <button type="button" onclick="navigate('academico')" data-nav="academico" class="nav-item flex flex-col items-center gap-1 py-0.5">
+          <div class="nav-icon-box w-10 h-10 rounded-xl bg-[#e4e7eb] flex items-center justify-center text-[#2d3138] transition-colors">
+            <i data-lucide="graduation-cap" class="w-[19px] h-[19px]"></i>
+          </div>
+          <span class="text-[11px] font-medium text-[#5f6672]">Acadêmico</span>
+        </button>
+
+        <button type="button" onclick="navigate('boletim')" data-nav="boletim" class="nav-item flex flex-col items-center gap-1 py-0.5">
+          <div class="nav-icon-box w-10 h-10 rounded-xl bg-[#e4e7eb] flex items-center justify-center text-[#2d3138] transition-colors">
+            <i data-lucide="file-edit" class="w-[19px] h-[19px]"></i>
+          </div>
+          <span class="text-[11px] font-medium text-[#5f6672]">Boletim</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- MODAL DE NOTIFICAÇÕES -->
+    <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="closeModal(event)">
+      <div class="bg-white rounded-2xl w-full max-w-[360px] p-5 shadow-xl" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="modal-title" class="text-[17px] font-bold text-[#2d3138]">Notificações</h3>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#f5f6f8] flex items-center justify-center text-[#5f6672]">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="modal-body" class="text-sm text-[#4b515c] space-y-3"></div>
+        <button type="button" onclick="closeModal()" class="mt-4 w-full bg-[#c81d25] text-white font-semibold py-2.5 rounded-xl text-sm">
+          Fechar
+        </button>
+      </div>
+    </div>
+
+    <!-- TOAST DE FEEDBACK -->
+    <div id="toast" class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-[#2d3138] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 transition-opacity duration-200 whitespace-nowrap">
+      Alterações salvas com sucesso!
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==================== CONFIGURAÇÃO DO BANCO DE DADOS (FIREBASE) ====================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'unirp-carteirinha-app';
+
+    // Credenciais do seu projeto Firebase configuradas para publicação na Vercel
+    const VERCEL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyASGl7y6wWCWogUkfMFHG5ZJORTY5FXMC0",
+      authDomain: "carteirinha-dc23e.firebaseapp.com",
+      projectId: "carteirinha-dc23e",
+      storageBucket: "carteirinha-dc23e.firebasestorage.app",
+      messagingSenderId: "638015256573",
+      appId: "1:638015256573:web:8c9f6a603ab73db5bf4b94"
+    };
+
+    let firebaseConfig = null;
+    if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+      try {
+        firebaseConfig = JSON.parse(__firebase_config);
+      } catch (e) {
+        console.error('Erro ao interpretar configuração do banco:', e);
+      }
+    } else if (VERCEL_FIREBASE_CONFIG.apiKey && VERCEL_FIREBASE_CONFIG.apiKey !== 'SUA_API_KEY') {
+      firebaseConfig = VERCEL_FIREBASE_CONFIG;
+    }
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeProfile = null;
+    let unsubscribeBoletim = null;
+
+    if (firebaseConfig) {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    // ==================== ESTADO E DADOS PADRÃO ====================
+    const DEFAULT_DATA = {
+      fullName: 'Eduardo Fauzi Barboza',
+      firstName: 'Eduardo',
+      course: 'Ciência da Computação',
+      courseCode: '51381',
+      degree: 'Bacharelado',
+      shift: 'Noturno',
+      ra: '20222797',
+      email: '20222797@unirp.com.br',
+      photoBase64: '',
+      customCardBase64: '',
+      unreadNotifs: 2
+    };
+
+    const DEFAULT_BOLETIM_DATA = {
+      '2': [
+        {
+          name: 'Empreendedorismo',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 40,
+          updated: 'N/A',
+          freq: 100,
+          intermediaria: 9.00,
+          semestral: 9.50,
+          trabalho: 10.00,
+          media: 9.48,
+          mediaFinal: 9.50
+        },
+        {
+          name: 'Gestão Ágil',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 40,
+          updated: '17/09/2026',
+          freq: 95,
+          intermediaria: 9.00,
+          semestral: 10.00,
+          trabalho: 10.00,
+          media: 9.65,
+          mediaFinal: 10.00
+        },
+        {
+          name: 'Governança de Tecnologia da Informação',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 80,
+          updated: '18/11/2026',
+          freq: 90,
+          intermediaria: 8.50,
+          semestral: 9.00,
+          trabalho: 9.50,
+          media: 8.98,
+          mediaFinal: 9.00
+        },
+        {
+          name: 'Internet das Coisas (IoT)',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 80,
+          updated: '20/11/2026',
+          freq: 95,
+          intermediaria: 9.00,
+          semestral: 9.50,
+          trabalho: 10.00,
+          media: 9.48,
+          mediaFinal: 9.50
+        },
+        {
+          name: 'Programação Web',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 80,
+          updated: '22/11/2026',
+          freq: 100,
+          intermediaria: 9.50,
+          semestral: 10.00,
+          trabalho: 10.00,
+          media: 9.83,
+          mediaFinal: 10.00
+        }
+      ],
+      '1': [
+        {
+          name: 'Engenharia de Software II',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 80,
+          updated: '15/06/2026',
+          freq: 95,
+          intermediaria: 8.50,
+          semestral: 9.00,
+          trabalho: 9.50,
+          media: 8.98,
+          mediaFinal: 9.00
+        },
+        {
+          name: 'Inteligência Artificial',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 80,
+          updated: '18/06/2026',
+          freq: 100,
+          intermediaria: 9.00,
+          semestral: 9.50,
+          trabalho: 10.00,
+          media: 9.48,
+          mediaFinal: 9.50
+        },
+        {
+          name: 'Segurança da Informação',
+          status: 'APROVADO',
+          situacao: 'Aprovado',
+          tipo: 'Normal',
+          cargaHoraria: 40,
+          updated: '20/06/2026',
+          freq: 90,
+          intermediaria: 8.00,
+          semestral: 8.50,
+          trabalho: 9.00,
+          media: 8.48,
+          mediaFinal: 8.50
+        }
+      ]
+    };
+
+    let studentData = { ...DEFAULT_DATA };
+    let boletimData = JSON.parse(JSON.stringify(DEFAULT_BOLETIM_DATA));
+    let currentScreen = 'home';
+
+    // ==================== SINCRONIZAÇÃO NA NUVEM (FIRESTORE) ====================
+    function updateSyncStatus(state, label) {
+      const badge = document.getElementById('cloud-sync-badge');
+      const dot = document.getElementById('cloud-sync-dot');
+      const text = document.getElementById('cloud-sync-text');
+      if (!badge || !dot || !text) return;
+
+      text.textContent = label;
+      dot.className = 'w-2 h-2 rounded-full';
+      badge.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full';
+
+      if (state === 'synced') {
+        dot.classList.add('bg-[#16c75e]');
+        badge.classList.add('bg-green-50', 'text-green-700');
+      } else if (state === 'syncing') {
+        dot.classList.add('bg-amber-400', 'animate-pulse');
+        badge.classList.add('bg-amber-50', 'text-amber-700');
+      } else if (state === 'error') {
+        dot.classList.add('bg-[#c81d25]');
+        badge.classList.add('bg-[#fdecec]', 'text-[#c81d25]');
+      } else {
+        dot.classList.add('bg-gray-400');
+        badge.classList.add('bg-[#eceef0]', 'text-[#5f6672]');
+      }
+    }
+
+    async function initCloudSync() {
+      if (!auth || !db) {
+        updateSyncStatus('offline', 'Banco não configurado');
+        return;
+      }
+
+      updateSyncStatus('syncing', 'Conectando...');
+
+      try {
+        // Autenticação obrigatória antes de qualquer leitura/escrita no Firestore
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (e) {
+        console.error('Erro na autenticação:', e);
+        updateSyncStatus('error', 'Falha ao conectar');
+        return;
+      }
+
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        if (!user) {
+          updateSyncStatus('offline', 'Desconectado');
+          return;
+        }
+
+        if (unsubscribeProfile) unsubscribeProfile();
+        if (unsubscribeBoletim) unsubscribeBoletim();
+
+        const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'student');
+        const boletimRef = doc(db, 'artifacts', appId, 'users', user.uid, 'academic', 'boletim');
+
+        unsubscribeProfile = onSnapshot(
+          profileRef,
+          (snap) => {
+            if (snap.exists()) {
+              studentData = { ...DEFAULT_DATA, ...snap.data() };
+              renderStudentUI();
+            }
+            updateSyncStatus('synced', 'Salvo na nuvem');
+          },
+          (err) => {
+            console.error('Erro ao ler perfil da nuvem:', err);
+            updateSyncStatus('error', 'Erro ao sincronizar');
+          }
+        );
+
+        unsubscribeBoletim = onSnapshot(
+          boletimRef,
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              boletimData = {
+                '1': Array.isArray(data.sem1) ? data.sem1 : [...DEFAULT_BOLETIM_DATA['1']],
+                '2': Array.isArray(data.sem2) ? data.sem2 : [...DEFAULT_BOLETIM_DATA['2']]
+              };
+              renderBoletim();
+              if (currentScreen === 'disciplinas') {
+                renderDisciplinasManager();
+              }
+            }
+          },
+          (err) => {
+            console.error('Erro ao ler boletim da nuvem:', err);
+          }
+        );
+      });
+    }
+
+    async function saveData() {
+      if (!currentUser || !db) return;
+      updateSyncStatus('syncing', 'Salvando...');
+      try {
+        const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'student');
+        await setDoc(profileRef, { ...studentData, updatedAt: Date.now() }, { merge: true });
+        updateSyncStatus('synced', 'Salvo na nuvem');
+      } catch (e) {
+        console.error('Erro ao salvar perfil:', e);
+        updateSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao salvar na nuvem. Tente uma foto menor.');
+      }
+    }
+
+    async function saveBoletimData() {
+      if (!currentUser || !db) return;
+      updateSyncStatus('syncing', 'Salvando...');
+      try {
+        const boletimRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'academic', 'boletim');
+        await setDoc(
+          boletimRef,
+          {
+            sem1: boletimData['1'] || [],
+            sem2: boletimData['2'] || [],
+            updatedAt: Date.now()
+          },
+          { merge: true }
+        );
+        updateSyncStatus('synced', 'Salvo na nuvem');
+      } catch (e) {
+        console.error('Erro ao salvar boletim:', e);
+        updateSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao salvar disciplinas na nuvem.');
+      }
+    }
+
+    // ==================== RENDERIZAÇÃO DO PERFIL E CARTEIRINHA ====================
+    function getInitials(name) {
+      const parts = (name || 'UN').trim().split(/\s+/);
+      if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function renderStudentUI() {
+      const initials = getInitials(studentData.fullName);
+
+      // Cabeçalho
+      document.getElementById('header-greeting').textContent = `Olá, ${studentData.firstName}`;
+      document.getElementById('header-course-info').textContent = `${studentData.course} | ${studentData.courseCode} | ${studentData.degree}`;
+      document.getElementById('header-email').textContent = studentData.email;
+      document.getElementById('notif-badge').textContent = studentData.unreadNotifs;
+
+      // Fotos (Cabeçalho, Carteirinha e Preferências)
+      const hasPhoto = Boolean(studentData.photoBase64);
+      const headerImg = document.getElementById('header-avatar-img');
+      const headerInit = document.getElementById('header-avatar-initials');
+      const cardImg = document.getElementById('card-avatar-img');
+      const cardPlaceholder = document.getElementById('card-avatar-placeholder');
+      const cardInit = document.getElementById('card-avatar-initials');
+      const prefImg = document.getElementById('pref-avatar-img');
+      const prefInit = document.getElementById('pref-avatar-initials');
+
+      headerInit.textContent = initials;
+      cardInit.textContent = initials;
+      prefInit.textContent = initials;
+
+      if (hasPhoto) {
+        headerImg.src = studentData.photoBase64;
+        headerImg.classList.remove('hidden');
+        headerInit.classList.add('hidden');
+
+        cardImg.src = studentData.photoBase64;
+        cardImg.classList.remove('hidden');
+        cardPlaceholder.classList.add('hidden');
+
+        prefImg.src = studentData.photoBase64;
+        prefImg.classList.remove('hidden');
+        prefInit.classList.add('hidden');
+      } else {
+        headerImg.classList.add('hidden');
+        headerInit.classList.remove('hidden');
+
+        cardImg.classList.add('hidden');
+        cardPlaceholder.classList.remove('hidden');
+
+        prefImg.classList.add('hidden');
+        prefInit.classList.remove('hidden');
+      }
+
+      // Carteirinha Digital vs Imagem Pronta
+      const customWrapper = document.getElementById('custom-card-image-wrapper');
+      const digitalWrapper = document.getElementById('digital-card-wrapper');
+      const removeCustomBtn = document.getElementById('remove-custom-card-btn');
+
+      if (studentData.customCardBase64) {
+        document.getElementById('custom-card-image').src = studentData.customCardBase64;
+        customWrapper.classList.remove('hidden');
+        digitalWrapper.classList.add('hidden');
+        removeCustomBtn.classList.remove('hidden');
+      } else {
+        customWrapper.classList.add('hidden');
+        digitalWrapper.classList.remove('hidden');
+        removeCustomBtn.classList.add('hidden');
+      }
+
+      // Dados da Carteirinha Digital
+      document.getElementById('card-fullname').textContent = studentData.fullName;
+      document.getElementById('card-course').textContent = `Curso: ${studentData.course}`;
+      document.getElementById('card-ra').textContent = studentData.ra;
+      document.getElementById('card-degree').textContent = studentData.degree;
+      document.getElementById('card-shift').textContent = studentData.shift;
+      document.getElementById('barcode-digits').textContent = studentData.ra;
+
+      // Gerar QR Code real (normalizado para ASCII para evitar overflow de bytes UTF-8 no qrcodejs)
+      const qrContainer = document.getElementById('qrcode-container');
+      qrContainer.innerHTML = '';
+      const sanitizeQrText = (str) =>
+        (str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^\x20-\x7E]/g, '');
+
+      const safeRa = sanitizeQrText(studentData.ra || '20222797');
+      const safeName = sanitizeQrText(studentData.fullName).slice(0, 32);
+      const qrPayload = `UNIRP|RA:${safeRa}|${safeName}`;
+
+      try {
+        new QRCode(qrContainer, {
+          text: qrPayload,
+          width: 96,
+          height: 96,
+          colorDark: '#000000',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.L
+        });
+      } catch (e) {
+        // Fallback seguro usando apenas o RA caso o payload exceda o limite
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, {
+          text: safeRa,
+          width: 96,
+          height: 96,
+          colorDark: '#000000',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.L
+        });
+      }
+
+      // Gerar Código de Barras real (Code 128)
+      try {
+        JsBarcode('#barcode-svg', studentData.ra || '20222797', {
+          format: 'CODE128',
+          lineColor: '#000000',
+          width: 2,
+          height: 46,
+          displayValue: false,
+          margin: 0
+        });
+      } catch (e) {
+        console.error('Erro ao gerar código de barras:', e);
+      }
+
+      // Preencher formulário de Preferências
+      document.getElementById('input-fullname').value = studentData.fullName;
+      document.getElementById('input-firstname').value = studentData.firstName;
+      document.getElementById('input-ra').value = studentData.ra;
+      document.getElementById('input-course').value = studentData.course;
+      document.getElementById('input-coursecode').value = studentData.courseCode;
+      document.getElementById('input-degree').value = studentData.degree;
+      document.getElementById('input-shift').value = studentData.shift;
+      document.getElementById('input-email').value = studentData.email;
+    }
+
+    // ==================== NAVEGAÇÃO ENTRE TELAS ====================
+    const SCREEN_TITLES = {
+      home: '',
+      carteirinha: '',
+      preferencias: '/ Preferências',
+      boletim: '/ Boletim acadêmico',
+      academico: '/ Acadêmico',
+      disciplinas: '/ Acadêmico / Disciplinas',
+      financeiro: '/ Financeiro',
+      secretaria: '/ Secretaria'
+    };
+
+    function navigate(screenName) {
+      currentScreen = screenName;
+
+      // Oculta todas as telas
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`screen-${screenName}`);
+      if (target) target.classList.remove('hidden');
+
+      // Configura Breadcrumb (oculto na Carteirinha)
+      const breadcrumbBar = document.getElementById('breadcrumb-bar');
+      const breadcrumbText = document.getElementById('breadcrumb-text');
+      const breadcrumbBtn = document.getElementById('breadcrumb-btn');
+
+      if (screenName === 'carteirinha') {
+        breadcrumbBar.classList.add('hidden');
+      } else {
+        breadcrumbBar.classList.remove('hidden');
+        if (screenName === 'home') {
+          breadcrumbText.classList.add('hidden');
+          breadcrumbBtn.innerHTML = '<i data-lucide="home" class="w-[18px] h-[18px]"></i>';
+          breadcrumbBtn.onclick = () => navigate('home');
+        } else {
+          breadcrumbText.textContent = SCREEN_TITLES[screenName] || '';
+          breadcrumbText.classList.remove('hidden');
+          breadcrumbBtn.innerHTML = '<i data-lucide="arrow-left" class="w-[18px] h-[18px]"></i>';
+          breadcrumbBtn.onclick = () => navigate(screenName === 'disciplinas' ? 'academico' : 'home');
+        }
+      }
+
+      // Atualiza destaque na Bottom Navigation Bar
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const navName = btn.getAttribute('data-nav');
+        const box = btn.querySelector('.nav-icon-box');
+        const label = btn.querySelector('span');
+        const isActive =
+          navName === screenName ||
+          (screenName === 'carteirinha' && navName === 'home') ||
+          (screenName === 'disciplinas' && navName === 'academico');
+
+        if (isActive) {
+          box.classList.remove('bg-[#e4e7eb]', 'text-[#2d3138]');
+          box.classList.add('bg-[#d9dde2]', 'text-black');
+          label.classList.remove('text-[#5f6672]');
+          label.classList.add('text-[#2d3138]', 'font-semibold');
+        } else {
+          box.classList.add('bg-[#e4e7eb]', 'text-[#2d3138]');
+          box.classList.remove('bg-[#d9dde2]', 'text-black');
+          label.classList.add('text-[#5f6672]');
+          label.classList.remove('text-[#2d3138]', 'font-semibold');
+        }
+      });
+
+      // Rola para o topo e atualiza ícones Lucide
+      document.getElementById('main-content').scrollTop = 0;
+      if (screenName === 'disciplinas') {
+        renderDisciplinasManager();
+      } else if (screenName === 'boletim') {
+        renderBoletim();
+      }
+      lucide.createIcons();
+    }
+
+    // ==================== BOLETIM ACADÊMICO ====================
+    function renderBoletim() {
+      const ano = document.getElementById('boletim-ano').value || '2026';
+      const sem = document.getElementById('boletim-semestre').value;
+      const list = boletimData[sem] || [];
+      const container = document.getElementById('boletim-list');
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="text-center py-6 text-sm text-[#5f6672]">
+            Nenhuma disciplina cadastrada neste semestre.<br />
+            <button type="button" onclick="navigate('disciplinas')" class="mt-2 text-[#c81d25] font-semibold underline">
+              Adicionar em Acadêmico &gt; Disciplinas
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map((item, idx) => `
+        <div class="border-b border-gray-100 pb-4 last:border-b-0 last:pb-0">
+          <button
+            type="button"
+            onclick="toggleBoletimItem(${idx})"
+            class="w-full text-left focus:outline-none"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-[15px] font-medium text-[#2d3138] leading-snug">
+                <span>${item.name}</span>
+                <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 text-[#5f6672] shrink-0"></i>
+              </div>
+              <span class="shrink-0 text-[11px] font-medium text-[#5f6672] bg-[#f3f4f6] border border-gray-300 rounded-full px-3 py-1">
+                ${item.status}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between text-[12px] italic text-[#5f6672] mt-2 mb-1.5">
+              <span>Frequência</span>
+              <span>Atualizado em: ${item.updated}</span>
+              <span class="font-medium text-[#2d3138]">${item.freq}%</span>
+            </div>
+
+            <div class="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+              <div class="h-full bg-[#16c75e] rounded-full transition-all" style="width: ${item.freq}%"></div>
+            </div>
+          </button>
+
+          <!-- Detalhes expansíveis no padrão UNIRP (sem datas das faltas) -->
+          <div id="boletim-detail-${idx}" class="hidden mt-3 bg-[#f2f3f5] rounded-2xl p-4 text-[#2d3138]">
+            <div class="space-y-1 text-[13px]">
+              <div class="flex items-center justify-between">
+                <span>Tipo de disciplina:</span>
+                <span>${item.tipo}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span>Situação:</span>
+                <span>${item.situacao}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span>Carga horária:</span>
+                <span>${item.cargaHoraria} [${ano}/${sem}]</span>
+              </div>
+            </div>
+
+            <div class="mt-3.5">
+              <h4 class="text-[14px] font-bold text-black underline underline-offset-2 mb-1.5">Notas</h4>
+              <div class="text-[13px]">
+                <div class="flex items-baseline justify-between py-1.5 border-b border-gray-400/70">
+                  <span>Intermediária <span class="text-[11px] text-[#4b515c]">(peso: 3.50)</span></span>
+                  <span>${item.intermediaria.toFixed(2)}</span>
+                </div>
+                <div class="flex items-baseline justify-between py-1.5 border-b border-gray-400/70">
+                  <span>Semestral <span class="text-[11px] text-[#4b515c]">(peso: 3.50)</span></span>
+                  <span>${item.semestral.toFixed(2)}</span>
+                </div>
+                <div class="flex items-baseline justify-between py-1.5 border-b border-gray-400/70">
+                  <span>Trabalho <span class="text-[11px] text-[#4b515c]">(peso: 3.00)</span></span>
+                  <span>${item.trabalho.toFixed(2)}</span>
+                </div>
+                <div class="flex items-baseline justify-between py-1.5 border-b border-gray-400/70">
+                  <span>Média</span>
+                  <span>${item.media.toFixed(2)}</span>
+                </div>
+                <div class="flex items-baseline justify-between py-1.5 border-b border-gray-400/70 text-[15px] font-medium">
+                  <span>Média final</span>
+                  <span>${item.mediaFinal.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleBoletimItem(idx) {
+      const el = document.getElementById(`boletim-detail-${idx}`);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    // ==================== GERENCIAR DISCIPLINAS E NOTAS (ACADÊMICO) ====================
+    function calculateWeightedMedia(interm, semest, trab) {
+      const m = (interm * 3.5 + semest * 3.5 + trab * 3.0) / 10;
+      return Math.round(m * 100) / 100;
+    }
+
+    function roundMediaFinal(media) {
+      return Math.min(10, Math.round(media * 2) / 2);
+    }
+
+    function updateMediaPreview() {
+      const interm = parseFloat(document.getElementById('disc-intermediaria').value) || 0;
+      const semest = parseFloat(document.getElementById('disc-semestral').value) || 0;
+      const trab = parseFloat(document.getElementById('disc-trabalho').value) || 0;
+      const media = calculateWeightedMedia(interm, semest, trab);
+      document.getElementById('disc-media-preview').textContent = media.toFixed(2);
+      document.getElementById('disc-media-final').value = roundMediaFinal(media).toFixed(2);
+    }
+
+    function onDisciplinaSemestreChange() {
+      resetDisciplinaForm(true);
+      renderDisciplinasManager();
+    }
+
+    function resetDisciplinaForm(keepSemestre = false) {
+      const semAtual = document.getElementById('disc-semestre').value;
+      document.getElementById('disc-edit-index').value = '-1';
+      document.getElementById('disc-form-title').textContent = 'Adicionar Disciplina e Notas';
+      document.getElementById('disc-submit-btn').textContent = 'Salvar disciplina';
+      document.getElementById('disc-cancel-edit-btn').classList.add('hidden');
+      document.getElementById('disc-nome').value = '';
+      document.getElementById('disc-tipo').value = 'Normal';
+      document.getElementById('disc-situacao').value = 'Aprovado';
+      document.getElementById('disc-carga').value = '40';
+      document.getElementById('disc-freq').value = '100';
+      document.getElementById('disc-intermediaria').value = '9.00';
+      document.getElementById('disc-semestral').value = '9.50';
+      document.getElementById('disc-trabalho').value = '10.00';
+      if (keepSemestre) {
+        document.getElementById('disc-semestre').value = semAtual;
+      }
+      updateMediaPreview();
+    }
+
+    function renderDisciplinasManager() {
+      const sem = document.getElementById('disc-semestre').value;
+      const list = boletimData[sem] || [];
+      document.getElementById('disc-list-title').textContent = `Disciplinas do ${sem}° Semestre (${list.length})`;
+      const container = document.getElementById('disciplinas-manage-list');
+
+      if (!list.length) {
+        container.innerHTML = '<p class="text-xs text-[#5f6672] text-center py-4">Nenhuma disciplina cadastrada neste semestre.</p>';
+        return;
+      }
+
+      container.innerHTML = list.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-[#f5f6f8] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-[#2d3138] truncate">${item.name}</p>
+            <p class="text-[11px] text-[#5f6672] mt-0.5">
+              Média final: <strong class="text-[#2d3138]">${item.mediaFinal.toFixed(2)}</strong> • Freq: ${item.freq}% • ${item.cargaHoraria}h
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onclick="editDisciplina(${idx})"
+              title="Editar"
+              class="w-8 h-8 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-[#2d3138] hover:border-[#c81d25]"
+            >
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button
+              type="button"
+              onclick="deleteDisciplina(${idx})"
+              title="Excluir"
+              class="w-8 h-8 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-[#c81d25] hover:bg-[#fdecec]"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function editDisciplina(idx) {
+      const sem = document.getElementById('disc-semestre').value;
+      const item = (boletimData[sem] || [])[idx];
+      if (!item) return;
+
+      document.getElementById('disc-edit-index').value = String(idx);
+      document.getElementById('disc-form-title').textContent = 'Editar Disciplina e Notas';
+      document.getElementById('disc-submit-btn').textContent = 'Atualizar disciplina';
+      document.getElementById('disc-cancel-edit-btn').classList.remove('hidden');
+
+      document.getElementById('disc-nome').value = item.name;
+      document.getElementById('disc-tipo').value = item.tipo || 'Normal';
+      document.getElementById('disc-situacao').value = item.situacao || 'Aprovado';
+      document.getElementById('disc-carga').value = item.cargaHoraria || 40;
+      document.getElementById('disc-freq').value = item.freq ?? 100;
+      document.getElementById('disc-intermediaria').value = Number(item.intermediaria).toFixed(2);
+      document.getElementById('disc-semestral').value = Number(item.semestral).toFixed(2);
+      document.getElementById('disc-trabalho').value = Number(item.trabalho).toFixed(2);
+      document.getElementById('disc-media-preview').textContent = Number(item.media).toFixed(2);
+      document.getElementById('disc-media-final').value = Number(item.mediaFinal).toFixed(2);
+
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    function deleteDisciplina(idx) {
+      const sem = document.getElementById('disc-semestre').value;
+      if (!boletimData[sem]) return;
+      boletimData[sem].splice(idx, 1);
+      saveBoletimData();
+      resetDisciplinaForm(true);
+      renderDisciplinasManager();
+      renderBoletim();
+      showToast('Disciplina removida do boletim.');
+    }
+
+    document.getElementById('disciplina-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const sem = document.getElementById('disc-semestre').value;
+      const editIdx = parseInt(document.getElementById('disc-edit-index').value, 10);
+
+      const situacao = document.getElementById('disc-situacao').value;
+      const interm = parseFloat(document.getElementById('disc-intermediaria').value) || 0;
+      const semest = parseFloat(document.getElementById('disc-semestral').value) || 0;
+      const trab = parseFloat(document.getElementById('disc-trabalho').value) || 0;
+      const media = calculateWeightedMedia(interm, semest, trab);
+      const mediaFinal = parseFloat(document.getElementById('disc-media-final').value);
+      const hoje = new Date().toLocaleDateString('pt-BR');
+
+      const record = {
+        name: document.getElementById('disc-nome').value.trim(),
+        status: situacao.toUpperCase(),
+        situacao: situacao,
+        tipo: document.getElementById('disc-tipo').value,
+        cargaHoraria: parseInt(document.getElementById('disc-carga').value, 10) || 40,
+        updated: hoje,
+        freq: Math.min(100, Math.max(0, parseInt(document.getElementById('disc-freq').value, 10) || 0)),
+        intermediaria: interm,
+        semestral: semest,
+        trabalho: trab,
+        media: media,
+        mediaFinal: isNaN(mediaFinal) ? roundMediaFinal(media) : mediaFinal
+      };
+
+      if (!boletimData[sem]) boletimData[sem] = [];
+
+      if (editIdx >= 0 && editIdx < boletimData[sem].length) {
+        boletimData[sem][editIdx] = record;
+        showToast('Disciplina atualizada com sucesso!');
+      } else {
+        boletimData[sem].push(record);
+        showToast('Disciplina adicionada ao boletim!');
+      }
+
+      saveBoletimData();
+      resetDisciplinaForm(true);
+      renderDisciplinasManager();
+      renderBoletim();
+    });
+
+    // ==================== UPLOAD E COMPRESSÃO DE IMAGEM ====================
+    function processImageFile(file, maxWidth, callback) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressedBase64 = canvas.toDataURL('image/jpeg', 0.82);
+          callback(compressedBase64);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function triggerQuickPhotoUpload() {
+      document.getElementById('quick-photo-input').click();
+    }
+
+    document.getElementById('quick-photo-input').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      processImageFile(file, 450, (base64) => {
+        studentData.photoBase64 = base64;
+        saveData();
+        renderStudentUI();
+        showToast('Foto atualizada na nuvem!');
+      });
+      e.target.value = '';
+    });
+
+    document.getElementById('pref-photo-input').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      processImageFile(file, 450, (base64) => {
+        studentData.photoBase64 = base64;
+        saveData();
+        renderStudentUI();
+        showToast('Foto de perfil atualizada na nuvem!');
+      });
+      e.target.value = '';
+    });
+
+    document.getElementById('custom-card-input').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      processImageFile(file, 800, (base64) => {
+        studentData.customCardBase64 = base64;
+        saveData();
+        renderStudentUI();
+        showToast('Imagem da carteirinha salva na nuvem!');
+      });
+      e.target.value = '';
+    });
+
+    function removeProfilePhoto() {
+      studentData.photoBase64 = '';
+      saveData();
+      renderStudentUI();
+      showToast('Foto removida.');
+    }
+
+    function removeCustomCardImage() {
+      studentData.customCardBase64 = '';
+      saveData();
+      renderStudentUI();
+      showToast('Modelo digital UNIRP ativado!');
+    }
+
+    // ==================== SALVAR PREFERÊNCIAS ====================
+    document.getElementById('preferences-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      studentData.fullName = document.getElementById('input-fullname').value.trim();
+      studentData.firstName = document.getElementById('input-firstname').value.trim();
+      studentData.ra = document.getElementById('input-ra').value.trim();
+      studentData.course = document.getElementById('input-course').value.trim();
+      studentData.courseCode = document.getElementById('input-coursecode').value.trim();
+      studentData.degree = document.getElementById('input-degree').value.trim();
+      studentData.shift = document.getElementById('input-shift').value;
+      studentData.email = document.getElementById('input-email').value.trim();
+
+      saveData();
+      renderStudentUI();
+      showToast('Alterações salvas com sucesso!');
+    });
+
+    // ==================== MODAIS E TOAST ====================
+    function openNotifications() {
+      studentData.unreadNotifs = 0;
+      saveData();
+      document.getElementById('notif-badge').textContent = '0';
+
+      document.getElementById('modal-title').textContent = 'Notificações';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="p-3 rounded-xl bg-[#f5f6f8]">
+          <p class="font-semibold text-[#2d3138] text-xs">Carteira Estudantil Digital</p>
+          <p class="text-xs text-[#5f6672] mt-1">Sua carteira estudantil 2026 está ativa e válida para acesso ao campus e meia-entrada.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#f5f6f8]">
+          <p class="font-semibold text-[#2d3138] text-xs">Boletim 2° Semestre</p>
+          <p class="text-xs text-[#5f6672] mt-1">As notas finais e frequências das disciplinas foram atualizadas.</p>
+        </div>
+      `;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function showInfoModal(title, message) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = `<p class="leading-relaxed">${message}</p>`;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // ==================== EXPOR FUNÇÕES PARA EVENTOS INLINE DO HTML ====================
+    window.navigate = navigate;
+    window.triggerQuickPhotoUpload = triggerQuickPhotoUpload;
+    window.openNotifications = openNotifications;
+    window.showInfoModal = showInfoModal;
+    window.closeModal = closeModal;
+    window.removeProfilePhoto = removeProfilePhoto;
+    window.removeCustomCardImage = removeCustomCardImage;
+    window.renderBoletim = renderBoletim;
+    window.toggleBoletimItem = toggleBoletimItem;
+    window.resetDisciplinaForm = resetDisciplinaForm;
+    window.onDisciplinaSemestreChange = onDisciplinaSemestreChange;
+    window.updateMediaPreview = updateMediaPreview;
+    window.editDisciplina = editDisciplina;
+    window.deleteDisciplina = deleteDisciplina;
+
+    // ==================== INICIALIZAÇÃO ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderStudentUI();
+      renderBoletim();
+      navigate('home');
+      initCloudSync();
+    });
+  </script>
+</body>
+</html>
